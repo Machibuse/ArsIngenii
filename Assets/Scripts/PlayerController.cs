@@ -60,7 +60,10 @@ namespace ArsIngenii
             }
         }
 
-        public float rotateSpeedDegPerSec = 90f;
+        /// <summary>
+        /// 1 Sekunde für eine 180 Grad drehung wenn die Richtung gewechselt wird
+        /// </summary>
+        public float rotateSpeedDegPerSec = 180f;
 
         private void FixedUpdate()
         {
@@ -85,10 +88,10 @@ namespace ArsIngenii
             Vector3 move = moveDir * moveSpeed;
 
             // Preserve current Y velocity (gravity/jumps), only override horizontal components
-            Vector3 velocity = body.velocity;
+            Vector3 velocity = body.linearVelocity;
             velocity.x = move.x;
             velocity.z = move.z;
-            body.velocity = velocity;
+            body.linearVelocity = velocity;
 
             // Smoothly rotate the character to face movement direction (yaw only)
             if (moveDir.sqrMagnitude > 0.0001f)
