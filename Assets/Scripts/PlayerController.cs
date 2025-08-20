@@ -13,9 +13,16 @@ namespace ArsIngenii
         private InputAction moveAction;
         [SerializeField] private Transform cameraTransform; // optional reference to driving camera
 
+        // Cache delegates to avoid per-subscribe/unsubscribe allocations
+        private System.Action<InputAction.CallbackContext> movePerformedHandler;
+        private System.Action<InputAction.CallbackContext> moveCanceledHandler;
+
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            // Create delegate instance once
+            movePerformedHandler = OnMoveActionPerformed;
+            moveCanceledHandler = OnMoveActionCanceled;
         }
 
         private void OnEnable()
@@ -28,8 +35,8 @@ namespace ArsIngenii
                 .With("Down", "<Keyboard>/s")
                 .With("Right", "<Keyboard>/d");
 
-            moveAction.performed += OnMoveActionPerformed;
-            moveAction.canceled += OnMoveActionCanceled;
+            moveAction.performed += movePerformedHandler;
+            moveAction.canceled += moveCanceledHandler;
 
             moveAction.Enable();
 
@@ -62,8 +69,8 @@ namespace ArsIngenii
         {
             if (moveAction != null)
             {
-                moveAction.performed -= OnMoveActionPerformed;
-                moveAction.canceled -= OnMoveActionCanceled;
+                moveAction.performed -= movePerformedHandler;
+                moveAction.canceled -= moveCanceledHandler;
                 moveAction.Disable();
                 moveAction.Dispose();
                 moveAction = null;
