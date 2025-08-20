@@ -11,6 +11,7 @@ namespace ArsIngenii
         private Rigidbody body;
         private Vector2 moveInput;
         private InputAction moveAction;
+        [SerializeField] private Transform cameraTransform; // optional reference to driving camera
 
         private void Awake()
         {
@@ -31,6 +32,20 @@ namespace ArsIngenii
             moveAction.canceled += ctx => { moveInput = Vector2.zero; };
 
             moveAction.Enable();
+
+            // Resolve a camera transform if none is assigned in the Inspector
+            if (cameraTransform == null)
+            {
+                var tpc = FindObjectOfType<ArsIngenii.ThirdPersonCamera>();
+                if (tpc != null) cameraTransform = tpc.transform;
+                else if (Camera.main != null) cameraTransform = Camera.main.transform;
+                else
+                {
+                    // As a last resort, try any enabled Camera in the scene
+                    var anyCam = Object.FindObjectOfType<Camera>();
+                    if (anyCam != null) cameraTransform = anyCam.transform;
+                }
+            }
         }
 
         private void OnDisable()
@@ -45,10 +60,12 @@ namespace ArsIngenii
             }
         }
 
+        public float rotateSpeedDegPerSec = 90f;
+
         private void FixedUpdate()
         {
             // Compute camera-relative movement on the horizontal plane (XZ)
-            Transform cam = Camera.main != null ? Camera.main.transform : null;
+            Transform cam = cameraTransform;
 
             Vector3 camForward, camRight;
             if (cam != null)
@@ -58,7 +75,7 @@ namespace ArsIngenii
             }
             else
             {
-                // Fallback to world axes if no main camera is found
+                // Fallback to world axes if no camera reference is found
                 camForward = Vector3.forward;
                 camRight = Vector3.right;
             }
@@ -72,6 +89,17 @@ namespace ArsIngenii
             velocity.x = move.x;
             velocity.z = move.z;
             body.velocity = velocity;
+
+            // Smoothly rotate the character to face movement direction (yaw only)
+            if (moveDir.sqrMagnitude > 0.0001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
+                transform.rotation = Quaternion.RotateTowards(
+                    transform.rotation,
+                    targetRot,
+                    rotateSpeedDegPerSec * Time.fixedDeltaTime
+                );
+            }
         }
     }
 }
