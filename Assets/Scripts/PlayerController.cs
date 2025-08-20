@@ -24,12 +24,12 @@ namespace ArsIngenii
             moveAction = new InputAction(type: InputActionType.Value);
             moveAction.AddCompositeBinding("2DVector")
                 .With("Up", "<Keyboard>/w")
-                .With("Down", "<Keyboard>/s")
                 .With("Left", "<Keyboard>/a")
+                .With("Down", "<Keyboard>/s")
                 .With("Right", "<Keyboard>/d");
 
-            moveAction.performed += ctx => { moveInput = ctx.ReadValue<Vector2>(); };
-            moveAction.canceled += ctx => { moveInput = Vector2.zero; };
+            moveAction.performed += OnMoveActionPerformed;
+            moveAction.canceled += OnMoveActionCanceled;
 
             moveAction.Enable();
 
@@ -48,12 +48,22 @@ namespace ArsIngenii
             }
         }
 
+        private void OnMoveActionCanceled(InputAction.CallbackContext ctx)
+        {
+            moveInput = Vector2.zero;
+        }
+
+        private void OnMoveActionPerformed(InputAction.CallbackContext ctx)
+        {
+            moveInput = ctx.ReadValue<Vector2>();
+        }
+
         private void OnDisable()
         {
             if (moveAction != null)
             {
-                moveAction.performed -= ctx => { moveInput = ctx.ReadValue<Vector2>(); };
-                moveAction.canceled -= ctx => { moveInput = Vector2.zero; };
+                moveAction.performed -= OnMoveActionPerformed;
+                moveAction.canceled -= OnMoveActionCanceled;
                 moveAction.Disable();
                 moveAction.Dispose();
                 moveAction = null;
@@ -93,10 +103,22 @@ namespace ArsIngenii
             velocity.z = move.z;
             body.linearVelocity = velocity;
 
-            // Smoothly rotate the character to face movement direction (yaw only)
-            if (moveDir.sqrMagnitude > 0.0001f)
+            // Determine desired facing: RMB -> face camera forward; else -> face movement dir
+            Vector3 desiredFacing = Vector3.zero;
+            bool rmbHeld = Mouse.current != null && Mouse.current.rightButton.isPressed;
+            if (rmbHeld && cam != null)
             {
-                Quaternion targetRot = Quaternion.LookRotation(moveDir, Vector3.up);
+                desiredFacing = camForward; // already flattened and normalized
+            }
+            else if (moveDir.sqrMagnitude > 0.0001f)
+            {
+                desiredFacing = moveDir;
+            }
+
+            // Smoothly rotate the character to face desired direction (yaw only)
+            if (desiredFacing.sqrMagnitude > 0.0001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(desiredFacing, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(
                     transform.rotation,
                     targetRot,
