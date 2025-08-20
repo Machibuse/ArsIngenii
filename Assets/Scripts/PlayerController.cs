@@ -41,16 +41,31 @@ namespace ArsIngenii
 
         private void FixedUpdate()
         {
-            
-            Vector3 inputVector = new Vector3(moveInput.x, 0f, moveInput.y);
-            Vector3 move = transform.TransformDirection(inputVector) * moveSpeed;
-            //Vector3 move = new Vector3(moveInput.x, 0f, moveInput.y) * moveSpeed;
-            
+                // Compute camera-relative movement on the horizontal plane (XZ)
+            Transform cam = Camera.main != null ? Camera.main.transform : null;
+
+            Vector3 camForward, camRight;
+            if (cam != null)
+            {
+                camForward = cam.forward; camForward.y = 0f; camForward.Normalize();
+                camRight = cam.right; camRight.y = 0f; camRight.Normalize();
+            }
+            else
+            {
+                // Fallback to world axes if no main camera is found
+                camForward = Vector3.forward;
+                camRight = Vector3.right;
+            }
+
+            Vector3 moveDir = (camRight * moveInput.x + camForward * moveInput.y);
+            if (moveDir.sqrMagnitude > 1f) moveDir.Normalize();
+            Vector3 move = moveDir * moveSpeed;
+
+            // Preserve current Y velocity (gravity/jumps), only override horizontal components
             Vector3 velocity = body.linearVelocity;
             velocity.x = move.x;
             velocity.z = move.z;
-            body.linearVelocity = velocity;            
-            
+            body.linearVelocity = velocity;
         }
     }
 }
